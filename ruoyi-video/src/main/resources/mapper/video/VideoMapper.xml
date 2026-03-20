@@ -1,0 +1,107 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.video.mapper.VideoMapper">
+
+    <resultMap type="com.ruoyi.video.domain.Video" id="VideoResult">
+        <id property="id" column="id"/>
+        <result property="title" column="title"/>
+        <result property="description" column="description"/>
+        <result property="fileSize" column="file_size"/>
+        <result property="fileType" column="file_type"/>
+        <result property="fileMd5" column="file_md5"/>
+        <result property="ossKey" column="oss_key"/>
+        <result property="ossBucket" column="oss_bucket"/>
+        <result property="status" column="status"/>
+        <result property="uploadUserId" column="upload_user_id"/>
+        <result property="thumbnailKey" column="thumbnail_key"/>
+        <result property="thumbnailUrl" column="thumbnail_url"/>
+        <result property="isShared" column="is_shared"/>
+        <result property="originalVideoId" column="original_video_id"/>
+        <result property="createdAt" column="created_at"/>
+        <result property="updatedAt" column="updated_at"/>
+        <result property="deleted" column="deleted"/>
+    </resultMap>
+
+    <sql id="selectVideoVo">
+        select id, title, description, file_size, file_type, file_md5, oss_key, oss_bucket, status, upload_user_id, thumbnail_key, thumbnail_url, is_shared, original_video_id, created_at, updated_at, deleted from video
+    </sql>
+
+    <select id="selectVideoById" parameterType="Long" resultMap="VideoResult">
+        <include refid="selectVideoVo"/>
+        where id = #{id}
+    </select>
+
+    <select id="selectVideoList" parameterType="com.ruoyi.video.domain.Video" resultMap="VideoResult">
+        <include refid="selectVideoVo"/>
+        <where>
+            deleted = 0
+            <if test="title != null and title != ''">
+                AND title like concat('%', #{title}, '%')
+            </if>
+            <if test="status != null">
+                AND status = #{status}
+            </if>
+            <if test="uploadUserId != null">
+                AND upload_user_id = #{uploadUserId}
+            </if>
+        </where>
+        order by created_at desc
+    </select>
+
+    <select id="selectVideoListByUserId" parameterType="Long" resultMap="VideoResult">
+        <include refid="selectVideoVo"/>
+        where deleted = 0 and upload_user_id = #{userId}
+        order by created_at desc
+    </select>
+
+    <select id="sumFileSizeByUserId" parameterType="Long" resultType="Long">
+        select COALESCE(sum(file_size), 0) from video
+        where deleted = 0 and status = 1 and upload_user_id = #{userId}
+    </select>
+
+    <insert id="insertVideo" parameterType="com.ruoyi.video.domain.Video" useGeneratedKeys="true" keyProperty="id">
+        insert into video (
+            title, description, file_size, file_type, file_md5, oss_key, oss_bucket, status, upload_user_id, thumbnail_key, thumbnail_url, is_shared, original_video_id, created_at, deleted
+        ) values (
+            #{title}, #{description}, #{fileSize}, #{fileType}, #{fileMd5}, #{ossKey}, #{ossBucket}, #{status}, #{uploadUserId}, #{thumbnailKey}, #{thumbnailUrl}, #{isShared}, #{originalVideoId}, #{createdAt}, #{deleted}
+        )
+    </insert>
+
+    <update id="updateVideo" parameterType="com.ruoyi.video.domain.Video">
+        update video
+        <set>
+            <if test="title != null">title = #{title},</if>
+            <if test="description != null">description = #{description},</if>
+            <if test="status != null">status = #{status},</if>
+            <if test="deleted != null">deleted = #{deleted},</if>
+            updated_at = #{updatedAt}
+        </set>
+        where id = #{id}
+    </update>
+
+    <update id="deleteVideoById" parameterType="Long">
+        update video set deleted = 1, updated_at = now() where id = #{id}
+    </update>
+
+    <delete id="deleteVideoByIds" parameterType="Long">
+        update video set deleted = 1, updated_at = now() where id in
+        <foreach item="id" collection="array" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </delete>
+
+    <select id="selectByFileMd5" resultMap="VideoResult">
+        <include refid="selectVideoVo"/>
+        where file_md5 = #{fileMd5} and status = 1 and deleted = 0
+        order by created_at desc
+        limit 1
+    </select>
+
+    <select id="selectUploadingByFileMd5" resultMap="VideoResult">
+        <include refid="selectVideoVo"/>
+        where file_md5 = #{fileMd5} and upload_user_id = #{userId} and status = 0 and deleted = 0
+        order by created_at desc
+        limit 1
+    </select>
+
+</mapper>

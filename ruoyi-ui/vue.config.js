@@ -6,10 +6,11 @@ function resolve(dir) {
 }
 
 const CompressionPlugin = require('compression-webpack-plugin')
+const CopyWebpackPlugin = require('copy-webpack-plugin')
 
 const name = process.env.VUE_APP_TITLE || '若依管理系统' // 网页标题
 
-const baseUrl = 'http://localhost:8080' // 后端接口
+const baseUrl = 'http://127.0.0.1:8080' // 后端接口
 
 const port = process.env.port || process.env.npm_config_port || 80 // 端口
 
@@ -27,10 +28,10 @@ module.exports = {
   assetsDir: 'static',
   // 如果你不需要生产环境的 source map，可以将其设置为 false 以加速生产环境构建。
   productionSourceMap: false,
-  transpileDependencies: ['quill'],
+  transpileDependencies: ['quill', '@uppy'],
   // webpack-dev-server 相关配置
   devServer: {
-    host: '0.0.0.0',
+    host: '127.0.0.1',
     port: port,
     open: true,
     proxy: {
@@ -40,7 +41,8 @@ module.exports = {
         changeOrigin: true,
         pathRewrite: {
           ['^' + process.env.VUE_APP_BASE_API]: ''
-        }
+        },
+        logLevel: 'debug'
       },
       // springdoc proxy
       '^/v3/api-docs/(.*)': {
@@ -48,7 +50,9 @@ module.exports = {
         changeOrigin: true
       }
     },
-    disableHostCheck: true
+    disableHostCheck: true,
+    sockHost: 'localhost',
+    sockPort: port
   },
   css: {
     loaderOptions: {
@@ -61,7 +65,32 @@ module.exports = {
     name: name,
     resolve: {
       alias: {
-        '@': resolve('src')
+        '@': resolve('src'),
+        // 修复 core-js 模块路径问题：es.* 重定向到垫片文件
+        'core-js/modules/es.iterator.constructor.js': resolve('src/shims/core-js-modules/es.iterator.constructor.js'),
+        'core-js/modules/es.iterator.every.js': resolve('src/shims/core-js-modules/es.iterator.every.js'),
+        'core-js/modules/es.iterator.filter.js': resolve('src/shims/core-js-modules/es.iterator.filter.js'),
+        'core-js/modules/es.iterator.find.js': resolve('src/shims/core-js-modules/es.iterator.find.js'),
+        'core-js/modules/es.iterator.flat-map.js': resolve('src/shims/core-js-modules/es.iterator.flat-map.js'),
+        'core-js/modules/es.iterator.for-each.js': resolve('src/shims/core-js-modules/es.iterator.for-each.js'),
+        'core-js/modules/es.iterator.map.js': resolve('src/shims/core-js-modules/es.iterator.map.js'),
+        'core-js/modules/es.iterator.reduce.js': resolve('src/shims/core-js-modules/es.iterator.reduce.js'),
+        'core-js/modules/es.iterator.some.js': resolve('src/shims/core-js-modules/es.iterator.some.js'),
+        'core-js/modules/es.iterator.from.js': resolve('src/shims/core-js-modules/es.iterator.from.js'),
+        'core-js/modules/es.iterator.drop.js': resolve('src/shims/core-js-modules/es.iterator.drop.js'),
+        'core-js/modules/es.iterator.take.js': resolve('src/shims/core-js-modules/es.iterator.take.js'),
+        'core-js/modules/es.iterator.to-array.js': resolve('src/shims/core-js-modules/es.iterator.to-array.js'),
+        'core-js/modules/es.iterator.dispose.js': resolve('src/shims/core-js-modules/es.iterator.dispose.js'),
+        'core-js/modules/es.iterator.concat.js': resolve('src/shims/core-js-modules/es.iterator.concat.js'),
+        'core-js/modules/es.map.get-or-insert.js': resolve('src/shims/core-js-modules/es.map.get-or-insert.js'),
+        'core-js/modules/es.map.get-or-insert-computed.js': resolve('src/shims/core-js-modules/es.map.get-or-insert-computed.js'),
+        'core-js/modules/es.weak-map.get-or-insert.js': resolve('src/shims/core-js-modules/es.weak-map.get-or-insert.js'),
+        'core-js/modules/es.weak-map.get-or-insert-computed.js': resolve('src/shims/core-js-modules/es.weak-map.get-or-insert-computed.js'),
+        'core-js/modules/es.uint8-array.set-from-base64.js': resolve('src/shims/core-js-modules/es.uint8-array.set-from-base64.js'),
+        'core-js/modules/es.uint8-array.set-from-hex.js': resolve('src/shims/core-js-modules/es.uint8-array.set-from-hex.js'),
+        'core-js/modules/es.uint8-array.to-base64.js': resolve('src/shims/core-js-modules/es.uint8-array.to-base64.js'),
+        'core-js/modules/es.uint8-array.to-hex.js': resolve('src/shims/core-js-modules/es.uint8-array.to-hex.js'),
+        'core-js/modules/es.json.parse.js': resolve('src/shims/core-js-modules/es.json.parse.js')
       }
     },
     plugins: [
@@ -73,8 +102,32 @@ module.exports = {
         algorithm: 'gzip',                             // 使用gzip压缩
         minRatio: 0.8,                                 // 压缩比例，小于 80% 的文件不会被压缩
         deleteOriginalAssets: false                    // 压缩后删除原文件
+      }),
+      // 复制 Worker 文件到 static 目录（生产环境）
+      new CopyWebpackPlugin({
+        patterns: [
+          {
+            from: path.resolve(__dirname, 'src/workers'),
+            to: path.resolve(__dirname, 'dist/static/js'),
+            noErrorOnMissing: true
+          }
+        ]
       })
     ],
+    // 配置 Web Worker 支持
+    module: {
+      rules: [
+        {
+          test: /\.worker\.js$/,
+          use: {
+            loader: 'worker-loader',
+            options: {
+              filename: 'static/js/[name].[contenthash].js'
+            }
+          }
+        }
+      ]
+    }
   },
   chainWebpack(config) {
     config.plugins.delete('preload') // TODO: need test

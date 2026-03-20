@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.video.mapper.UploadChunkMapper">
+
+    <resultMap type="com.ruoyi.video.domain.UploadChunk" id="UploadChunkResult">
+        <id property="id" column="id"/>
+        <result property="uploadId" column="upload_id"/>
+        <result property="videoId" column="video_id"/>
+        <result property="chunkIndex" column="chunk_index"/>
+        <result property="chunkSize" column="chunk_size"/>
+        <result property="etag" column="etag"/>
+        <result property="uploaded" column="uploaded"/>
+        <result property="createdAt" column="created_at"/>
+    </resultMap>
+
+    <select id="selectUploadChunkById" parameterType="Long" resultMap="UploadChunkResult">
+        select id, upload_id, video_id, chunk_index, chunk_size, etag, uploaded, created_at from video_upload_chunk where id = #{id}
+    </select>
+
+    <select id="selectUploadChunksByUploadId" parameterType="String" resultMap="UploadChunkResult">
+        select id, upload_id, video_id, chunk_index, chunk_size, etag, uploaded, created_at from video_upload_chunk where upload_id = #{uploadId}
+    </select>
+
+    <select id="selectByUploadIdAndIndex" resultMap="UploadChunkResult">
+        select id, upload_id, video_id, chunk_index, chunk_size, etag, uploaded, created_at from video_upload_chunk
+        where upload_id = #{uploadId} and chunk_index = #{chunkIndex}
+    </select>
+
+    <insert id="insertUploadChunk" parameterType="com.ruoyi.video.domain.UploadChunk" useGeneratedKeys="true" keyProperty="id">
+        insert into video_upload_chunk (upload_id, video_id, chunk_index, chunk_size, etag, uploaded, created_at)
+        values (#{uploadId}, #{videoId}, #{chunkIndex}, #{chunkSize}, #{etag}, #{uploaded}, #{createdAt})
+    </insert>
+
+    <update id="updateUploadChunk" parameterType="com.ruoyi.video.domain.UploadChunk">
+        update video_upload_chunk
+        <set>
+            <if test="etag != null">etag = #{etag},</if>
+            <if test="uploaded != null">uploaded = #{uploaded},</if>
+            <if test="chunkSize != null">chunk_size = #{chunkSize},</if>
+        </set>
+        where id = #{id}
+    </update>
+
+    <delete id="deleteByUploadId" parameterType="String">
+        delete from video_upload_chunk where upload_id = #{uploadId}
+    </delete>
+
+    <select id="countUploadedChunks" parameterType="String" resultType="int">
+        select count(*) from video_upload_chunk where upload_id = #{uploadId} and uploaded = 1
+    </select>
+
+</mapper>

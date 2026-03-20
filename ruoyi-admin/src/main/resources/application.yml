@@ -7,7 +7,7 @@ ruoyi:
   # 版权年份
   copyrightYear: 2026
   # 文件路径 示例（ Windows配置D:/ruoyi/uploadPath，Linux配置 /home/ruoyi/uploadPath）
-  profile: D:/ruoyi/uploadPath
+  profile: ${SERVER_PROFILE:/tmp/uploadPath}
   # 获取ip地址开关
   addressEnabled: false
   # 验证码类型 math 数字计算 char 字符验证
@@ -16,7 +16,7 @@ ruoyi:
 # 开发环境配置
 server:
   # 服务器的HTTP端口，默认为8080
-  port: 8080
+  port: ${SERVER_PORT:8080}
   servlet:
     # 应用的访问路径
     context-path: /
@@ -34,7 +34,7 @@ server:
 # 日志配置
 logging:
   level:
-    com.ruoyi: debug
+    com.ruoyi: ${LOG_LEVEL:debug}
     org.springframework: warn
 
 # 用户配置
@@ -72,13 +72,13 @@ spring:
     # redis 配置
     redis:
       # 地址
-      host: localhost
+      host: ${REDIS_HOST:localhost}
       # 端口，默认为6379
-      port: 6379
+      port: ${REDIS_PORT:6379}
       # 数据库索引
-      database: 0
+      database: ${REDIS_DATABASE:0}
       # 密码
-      password:
+      password: ${REDIS_PASSWORD:}
       # 连接超时时间
       timeout: 10s
       lettuce:
@@ -97,9 +97,9 @@ token:
   # 令牌自定义标识
   header: Authorization
   # 令牌密钥
-  secret: abcdefghijklmnopqrstuvwxyz
+  secret: ${JWT_SECRET:abcdefghijklmnopqrstuvwxyz}
   # 令牌有效期（默认30分钟）
-  expireTime: 30
+  expireTime: ${JWT_EXPIRE_TIME:30}
 
 # MyBatis配置
 mybatis:
@@ -145,3 +145,32 @@ xss:
   excludes: /system/notice
   # 匹配链接
   urlPatterns: /system/*,/monitor/*,/tool/*
+
+# 阿里云OSS配置
+aliyun:
+  oss:
+    endpoint: ${ALIYUN_OSS_ENDPOINT:oss-cn-hangzhou.aliyuncs.com}
+    access-key-id: ${ALIYUN_OSS_ACCESS_KEY_ID:}
+    access-key-secret: ${ALIYUN_OSS_ACCESS_KEY_SECRET:}
+    bucket-name: ${ALIYUN_OSS_BUCKET_NAME:videtest}
+    presigned-url-expiration: ${ALIYUN_OSS_URL_EXPIRATION:60}
+
+# 缩略图缓存配置
+cache:
+  thumbnail:
+    # 本地缓存路径（默认使用系统临时目录）
+    path: ${THUMBNAIL_CACHE_PATH:/tmp/ruoyi-cache/thumbnails}
+    # 最大缓存大小（MB），默认1GB
+    max-size-mb: ${THUMBNAIL_CACHE_MAX_SIZE_MB:1024}
+    # 缓存文件最大存活天数
+    max-age-days: ${THUMBNAIL_CACHE_MAX_AGE_DAYS:30}
+
+# 视频缓存配置
+video:
+  cache:
+    # 本地缓存路径
+    path: ${VIDEO_CACHE_PATH:/data/video-cache}
+    # 最大缓存大小（字节），默认10GB
+    max-size: ${VIDEO_CACHE_MAX_SIZE:10737418240}
+    # 僵尸文件阈值（毫秒），默认24小时
+    zombie-threshold: ${VIDEO_CACHE_ZOMBIE_THRESHOLD:86400000}

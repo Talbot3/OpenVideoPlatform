@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.video.mapper.UserStorageMapper">
+
+    <resultMap type="com.ruoyi.video.domain.UserStorage" id="UserStorageResult">
+        <id property="id" column="id"/>
+        <result property="userId" column="user_id"/>
+        <result property="totalBytes" column="total_bytes"/>
+        <result property="quotaBytes" column="quota_bytes"/>
+        <result property="updatedAt" column="updated_at"/>
+    </resultMap>
+
+    <select id="selectByUserId" parameterType="Long" resultMap="UserStorageResult">
+        select id, user_id, total_bytes, quota_bytes, updated_at from video_user_storage where user_id = #{userId}
+    </select>
+
+    <select id="selectUserStorageList" parameterType="com.ruoyi.video.domain.UserStorage" resultMap="UserStorageResult">
+        select id, user_id, total_bytes, quota_bytes, updated_at from video_user_storage
+        <where>
+            <if test="userId != null">
+                AND user_id = #{userId}
+            </if>
+        </where>
+        order by updated_at desc
+    </select>
+
+    <insert id="insertUserStorage" parameterType="com.ruoyi.video.domain.UserStorage" useGeneratedKeys="true" keyProperty="id">
+        insert into video_user_storage (user_id, total_bytes, quota_bytes, updated_at)
+        values (#{userId}, #{totalBytes}, #{quotaBytes}, #{updatedAt})
+    </insert>
+
+    <update id="updateUserStorage" parameterType="com.ruoyi.video.domain.UserStorage">
+        update video_user_storage
+        <set>
+            <if test="totalBytes != null">total_bytes = #{totalBytes},</if>
+            <if test="quotaBytes != null">quota_bytes = #{quotaBytes},</if>
+            updated_at = #{updatedAt}
+        </set>
+        where id = #{id}
+    </update>
+
+    <update id="incrementUsedStorage">
+        update video_user_storage
+        set total_bytes = total_bytes + #{bytes}, updated_at = now()
+        where user_id = #{userId}
+    </update>
+
+    <update id="decrementUsedStorage">
+        update video_user_storage
+        set total_bytes = GREATEST(0, total_bytes - #{bytes}), updated_at = now()
+        where user_id = #{userId}
+    </update>
+
+</mapper>
