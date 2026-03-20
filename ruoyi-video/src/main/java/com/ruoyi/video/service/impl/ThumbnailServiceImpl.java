@@ -10,6 +10,7 @@ import org.bytedeco.javacv.Java2DFrameConverter;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 
 import javax.imageio.ImageIO;
@@ -21,10 +22,12 @@ import java.util.Date;
 
 /**
  * JavaCV 视频缩略图服务实现
+ * 使用 @Lazy 延迟初始化，避免启动时加载 FFmpeg 本地库
  *
  * @author ruoyi
  */
 @Service
+@Lazy
 public class ThumbnailServiceImpl implements IThumbnailService {
 
     private static final Logger log = LoggerFactory.getLogger(ThumbnailServiceImpl.class);

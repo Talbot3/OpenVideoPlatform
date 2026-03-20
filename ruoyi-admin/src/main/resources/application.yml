@@ -169,8 +169,16 @@ cache:
 video:
   cache:
     # 本地缓存路径
-    path: ${VIDEO_CACHE_PATH:/data/video-cache}
+    path: ${VIDEO_CACHE_PATH:/tmp/video-cache}
     # 最大缓存大小（字节），默认10GB
     max-size: ${VIDEO_CACHE_MAX_SIZE:10737418240}
     # 僵尸文件阈值（毫秒），默认24小时
     zombie-threshold: ${VIDEO_CACHE_ZOMBIE_THRESHOLD:86400000}
+
+# Tus 可恢复上传配置
+tus:
+  upload:
+    # 临时文件存储路径
+    path: ${TUS_UPLOAD_PATH:/tmp/tus-uploads}
+    # 最大文件大小（字节），默认10GB
+    max-size: ${TUS_MAX_SIZE:10737418240}

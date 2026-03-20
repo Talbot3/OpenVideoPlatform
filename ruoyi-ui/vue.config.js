@@ -36,12 +36,20 @@ module.exports = {
     open: true,
     proxy: {
       // detail: https://cli.vuejs.org/config/#devserver-proxy
+      // /dev-api/* 会被代理到后端，并去掉 /dev-api 前缀
+      // 例如: /dev-api/tus -> /tus
       [process.env.VUE_APP_BASE_API]: {
         target: baseUrl,
         changeOrigin: true,
         pathRewrite: {
           ['^' + process.env.VUE_APP_BASE_API]: ''
         },
+        logLevel: 'debug'
+      },
+      // Tus 上传代理：处理 tus-js-client 直接使用 /tus/* 的情况
+      '^/tus': {
+        target: baseUrl,
+        changeOrigin: true,
         logLevel: 'debug'
       },
       // springdoc proxy

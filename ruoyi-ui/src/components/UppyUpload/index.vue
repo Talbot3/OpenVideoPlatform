@@ -7,28 +7,13 @@
 <script>
 import Uppy from '@uppy/core'
 import Dashboard from '@uppy/dashboard'
-import DragDrop from '@uppy/drag-drop'
-import FileInput from '@uppy/file-input'
-import ProgressBar from '@uppy/progress-bar'
 import ThumbnailGenerator from '@uppy/thumbnail-generator'
+import Tus from '@uppy/tus'
 import zh_CN from '@uppy/locales/lib/zh_CN'
-
-import MultipartUploader from '@/utils/uppy-plugins/multipart-uploader'
 
 import '@uppy/core/dist/style.min.css'
 import '@uppy/dashboard/dist/style.min.css'
-import '@uppy/drag-drop/dist/style.min.css'
-import '@uppy/file-input/dist/style.min.css'
-import '@uppy/progress-bar/dist/style.min.css'
 
-import {
-  checkFile,
-  initUpload,
-  uploadPart,
-  completeUpload,
-  abortUpload,
-  getUploadedParts
-} from '@/api/video/video'
 import { getStorageQuota } from '@/api/video/storage'
 
 export default {
@@ -192,15 +177,46 @@ export default {
         waitForThumbnailsBeforeUpload: false
       })
 
-      // 使用自定义分片上传插件
-      this.uppy.use(MultipartUploader, {
-        limit: 3, // 并发数
-        checkFile,
-        initUpload,
-        uploadPart,
-        completeUpload,
-        abortUpload,
-        getUploadedParts
+      // 使用 Tus 上传插件
+      this.uppy.use(Tus, {
+        endpoint: process.env.VUE_APP_BASE_API + '/tus', // Tus 服务端地址（不带尾随斜杠）
+        chunkSize: 5 * 1024 * 1024, // 5MB 分片
+        retryDelays: [0, 1000, 3000, 5000], // 重试延迟
+        limit: 3, // 并发上传数
+        headers: () => {
+          // 返回额外的请求头
+          const token = this.$store.getters.token
+          return {
+            'Authorization': token ? 'Bearer ' + token : ''
+          }
+        },
+        onAfterResponse: (req, res) => {
+          // 从响应头获取上传信息
+          const videoId = res.getHeader('X-Video-Id')
+          if (videoId) {
+            // 存储视频ID用于后续引用
+            const file = this.uppy.getFile(req.getHeader('X-Upload-Id'))
+            if (file) {
+              this.uppy.setFileMeta(file.id, { videoId })
+            }
+          }
+        }
+      })
+
+      // 修正 Tus 上传 URL：监听 post-create-upload 事件，修正 uploadUrl
+      this.uppy.on('post-create-upload', (file, uploadURL) => {
+        // uploadURL 是后端返回的 Location，需要添加 API 前缀
+        if (uploadURL && uploadURL.startsWith('/tus/')) {
+          const correctedUrl = process.env.VUE_APP_BASE_API + uploadURL
+          // 更新文件的 tus.uploadUrl
+          this.uppy.setFileState(file.id, {
+            tus: {
+              ...file.tus,
+              uploadUrl: correctedUrl
+            }
+          })
+          console.log('[Uppy] 修正上传 URL:', uploadURL, '->', correctedUrl)
+        }
       })
 
       // 监听事件
@@ -249,17 +265,12 @@ export default {
       this.uppy.on('upload-success', (file, response) => {
         console.log('[Uppy] 上传成功:', file.name, response)
 
-        if (response.body?.duplicate) {
-          this.$message.success(`文件 "${file.name}" 秒传成功`)
-        } else {
-          this.$message.success(`文件 "${file.name}" 上传成功`)
-        }
+        this.$message.success(`文件 "${file.name}" 上传成功`)
 
         this.$emit('upload-success', {
           file,
-          videoId: response.body?.videoId,
-          ossKey: response.body?.ossKey,
-          duplicate: response.body?.duplicate
+          uploadUrl: response.uploadURL,
+          videoId: file.meta.videoId
         })
 
         // 刷新存储信息

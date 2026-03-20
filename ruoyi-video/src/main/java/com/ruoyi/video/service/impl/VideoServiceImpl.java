@@ -57,7 +57,7 @@ public class VideoServiceImpl implements IVideoService {
     @Override
     public Video selectVideoById(Long id) {
         Video video = videoMapper.selectVideoById(id);
-        if (video != null && video.getDeleted() == 1) {
+        if (video != null && Integer.valueOf(1).equals(video.getDeleted())) {
             return null;
         }
         return video;
