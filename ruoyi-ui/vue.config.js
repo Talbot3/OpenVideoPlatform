@@ -6,7 +6,6 @@ function resolve(dir) {
 }
 
 const CompressionPlugin = require('compression-webpack-plugin')
-const CopyWebpackPlugin = require('copy-webpack-plugin')
 
 const name = process.env.VUE_APP_TITLE || '若依管理系统' // 网页标题
 
@@ -110,32 +109,8 @@ module.exports = {
         algorithm: 'gzip',                             // 使用gzip压缩
         minRatio: 0.8,                                 // 压缩比例，小于 80% 的文件不会被压缩
         deleteOriginalAssets: false                    // 压缩后删除原文件
-      }),
-      // 复制 Worker 文件到 static 目录（生产环境）
-      new CopyWebpackPlugin({
-        patterns: [
-          {
-            from: path.resolve(__dirname, 'src/workers'),
-            to: path.resolve(__dirname, 'dist/static/js'),
-            noErrorOnMissing: true
-          }
-        ]
       })
-    ],
-    // 配置 Web Worker 支持
-    module: {
-      rules: [
-        {
-          test: /\.worker\.js$/,
-          use: {
-            loader: 'worker-loader',
-            options: {
-              filename: 'static/js/[name].[contenthash].js'
-            }
-          }
-        }
-      ]
-    }
+    ]
   },
   chainWebpack(config) {
     config.plugins.delete('preload') // TODO: need test
