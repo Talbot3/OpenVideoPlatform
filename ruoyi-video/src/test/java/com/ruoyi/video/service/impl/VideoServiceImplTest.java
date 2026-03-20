@@ -61,6 +61,7 @@ class VideoServiceImplTest {
         Video video = new Video();
         video.setId(videoId);
         video.setOssKey(ossKey);
+        video.setDeleted(0);
 
         // 设置 mock 行为
         when(videoMapper.selectVideoById(videoId)).thenReturn(video);
@@ -89,6 +90,7 @@ class VideoServiceImplTest {
         Video video = new Video();
         video.setId(videoId);
         video.setOssKey(ossKey);
+        video.setDeleted(0);
 
         // 设置 mock 行为
         when(videoMapper.selectVideoById(videoId)).thenReturn(video);
@@ -117,6 +119,7 @@ class VideoServiceImplTest {
         Video video = new Video();
         video.setId(videoId);
         video.setOssKey(ossKey);
+        video.setDeleted(0);
 
         // 设置 mock 行为
         when(videoMapper.selectVideoById(videoId)).thenReturn(video);
@@ -166,6 +169,7 @@ class VideoServiceImplTest {
         Video video = new Video();
         video.setId(videoId);
         video.setOssKey(ossKey);
+        video.setDeleted(0);
 
         // 设置 mock 行为 - OSS 操作抛出异常
         when(videoMapper.selectVideoById(videoId)).thenReturn(video);

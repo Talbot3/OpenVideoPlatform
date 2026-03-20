@@ -1,13 +1,9 @@
 package com.ruoyi.video.service.impl;
 
 import com.aliyun.oss.OSS;
-import com.aliyun.oss.OSSClientBuilder;
-import com.aliyun.oss.ClientBuilderConfiguration;
 import com.aliyun.oss.model.*;
 import com.ruoyi.video.config.OssConfig;
 import com.ruoyi.video.service.IOssService;
-import jakarta.annotation.PostConstruct;
-import jakarta.annotation.PreDestroy;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -38,27 +34,8 @@ public class OssServiceImpl implements IOssService {
     @Autowired
     private OssConfig ossConfig;
 
+    @Autowired
     private OSS ossClient;
-
-    @PostConstruct
-    public void init() {
-        log.info("Initializing OSS client, endpoint: {}, bucket: {}", ossConfig.getEndpoint(), ossConfig.getBucketName());
-        ClientBuilderConfiguration conf = new ClientBuilderConfiguration();
-        conf.setCrcCheckEnabled(false); // 禁用 CRC 校验
-        this.ossClient = new OSSClientBuilder().build(
-                ossConfig.getEndpoint(),
-                ossConfig.getAccessKeyId(),
-                ossConfig.getAccessKeySecret(),
-                conf
-        );
-    }
-
-    @PreDestroy
-    public void destroy() {
-        if (ossClient != null) {
-            ossClient.shutdown();
-        }
-    }
 
     @Override
     public String initMultipartUpload(String ossKey) {

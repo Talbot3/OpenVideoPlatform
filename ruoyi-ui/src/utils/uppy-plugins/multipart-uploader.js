@@ -59,7 +59,8 @@ export default class MultipartUploader extends UIPlugin {
   constructor(uppy, options = {}) {
     super(uppy, options)
 
-    this.id = this.options.id || 'MultipartUploader'
+    // 直接使用传入的 options 参数
+    this.id = options.id || 'MultipartUploader'
     this.type = 'uploader'
     this.title = '分片上传'
 
@@ -256,7 +257,7 @@ export default class MultipartUploader extends UIPlugin {
         let uploadedBytes = completedParts * PART_SIZE
 
         // 并发上传分片
-        const limit = this.options.limit || 3
+        const limit = this.opts.limit || 3
 
         for (let i = 0; i < partsToUpload.length; i += limit) {
           if (abortController.signal.aborted) {

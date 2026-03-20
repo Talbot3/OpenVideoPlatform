@@ -1,6 +1,7 @@
 package com.ruoyi.video;
 
 import com.ruoyi.video.client.VideoUploadClient;
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.annotation.Rollback;
@@ -11,13 +12,15 @@ import java.io.File;
 /**
  * 视频上传端到端测试
  * 测试文件: /Users/wld/Downloads/Never_Gonna_Give_You_Up.mp4
+ * 需要完整的 Spring 应用上下文和真实服务器运行
  */
 import org.springframework.test.context.TestPropertySource;
 
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.DEFINED_PORT)
+@SpringBootTest(classes = TestApplication.class, webEnvironment = SpringBootTest.WebEnvironment.DEFINED_PORT)
 @TestPropertySource(locations = "classpath:application-test.yml")
 @Transactional
 @Rollback
+@Disabled("需要完整的 Spring 应用上下文和真实服务器运行")
 public class VideoUploadEndToEndTest {
 
     private static final String TEST_FILE = "/Users/wld/Downloads/Never_Gonna_Give_You_Up.mp4";
