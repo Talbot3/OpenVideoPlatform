@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.*;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import java.util.Map;
 
 /**
  * Tus 上传协议控制器
@@ -72,6 +73,18 @@ public class TusController {
             // 获取元数据
             String metadata = request.getHeader("Upload-Metadata");
 
+            // 解码元数据进行文件类型校验
+            Map<String, String> decodedMetadata = storageService.decodeMetadata(metadata);
+            String fileType = decodedMetadata.get("filetype");
+
+            // 严格 MIME 类型校验
+            if (!isValidVideoMimeType(fileType)) {
+                log.warn("不支持的文件类型: {}", fileType);
+                response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+                response.getWriter().write("不支持的文件类型，仅支持: MP4, AVI, QuickTime(MOV), MKV");
+                return;
+            }
+
             // 创建上传
             TusUploadInfo info = storageService.create(length, metadata);
 
@@ -87,6 +100,24 @@ public class TusController {
             log.error("创建上传失败", e);
             response.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
         }
+    }
+
+    /**
+     * 校验视频 MIME 类型
+     */
+    private boolean isValidVideoMimeType(String fileType) {
+        if (fileType == null || fileType.isEmpty()) {
+            return false;
+        }
+        // 允许的视频 MIME 类型白名单
+        return switch (fileType.toLowerCase()) {
+            case "video/mp4",
+                 "video/avi",
+                 "video/x-msvideo",
+                 "video/quicktime",   // MOV
+                 "video/x-matroska" -> true;  // MKV
+            default -> false;
+        };
     }
 
     /**

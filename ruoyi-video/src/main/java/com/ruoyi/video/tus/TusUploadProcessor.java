@@ -3,6 +3,8 @@ package com.ruoyi.video.tus;
 import com.aliyun.oss.OSS;
 import com.ruoyi.video.config.OssConfig;
 import com.ruoyi.video.service.IVideoService;
+import com.ruoyi.video.service.IOssService;
+import com.ruoyi.video.service.IStorageQuotaService;
 import com.ruoyi.video.domain.Video;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -33,9 +35,20 @@ public class TusUploadProcessor {
     @Autowired
     private IVideoService videoService;
 
+    @Autowired
+    private IOssService ossService;
+
+    @Autowired
+    private IStorageQuotaService storageQuotaService;
+
     /**
      * 异步处理完成的上传
      * 上传到 OSS、创建视频记录、生成缩略图、清理临时文件
+     *
+     * 优化功能：
+     * 1. 秒传 - MD5 已存在时直接创建记录，不上传 OSS
+     * 2. OSS 唯一性 - 相同 MD5 文件只存储一份
+     * 3. 存储配额检查 - 检查用户配额
      */
     @Async
     public void processCompletedUploadAsync(TusUploadInfo info, Long userId) {
@@ -50,6 +63,13 @@ public class TusUploadProcessor {
             String description = info.getMetadata().getOrDefault("description", "");
 
             log.info("[异步] 元数据: filename={}, filetype={}, title={}", fileName, fileType, title);
+
+            // 检查用户存储配额
+            if (userId != null && !storageQuotaService.hasQuota(userId, info.getOffset())) {
+                log.warn("[异步] 用户存储配额不足: userId={}, required={}", userId, info.getOffset());
+                storageService.delete(uploadId);
+                return;
+            }
 
             // 计算 MD5
             String fileMd5;
@@ -69,14 +89,63 @@ public class TusUploadProcessor {
             }
             log.info("[异步] 文件 MD5: {}", fileMd5);
 
-            // OSS 对象键使用 MD5
+            // OSS 对象键使用 MD5（确保 OSS 文件唯一性）
             String ossKey = fileMd5;
 
-            // 上传到 OSS
+            // 秒传检查：检查数据库中是否存在相同 MD5 且已完成的文件
+            Video existingVideo = videoService.findByFileMd5(fileMd5);
+            if (existingVideo != null && existingVideo.getStatus() == 1) {
+                log.info("[异步] 秒传: MD5 已存在，videoId={}", existingVideo.getId());
+
+                // 为用户添加所有权
+                if (userId != null) {
+                    videoService.addUserOwnership(existingVideo.getId(), userId);
+                    log.info("[异步] 已为用户添加视频所有权: userId={}, videoId={}", userId, existingVideo.getId());
+                }
+
+                // 清理临时文件
+                storageService.delete(uploadId);
+                log.info("[异步] 秒传完成，临时文件已清理: id={}", uploadId);
+                return;
+            }
+
+            // 检查 OSS 中是否已存在该文件（但数据库中无记录）
+            if (ossService.objectExists(ossKey)) {
+                log.info("[异步] OSS 中已存在相同 MD5 的文件: {}, 复用已有对象", ossKey);
+
+                // 直接从现有 OSS 文件创建视频记录
+                if (userId != null) {
+                    Video video = videoService.createVideoFromExistingOss(
+                        userId,
+                        title,
+                        description,
+                        info.getOffset(),
+                        fileType,
+                        fileMd5,
+                        ossKey
+                    );
+                    log.info("[异步] 从现有 OSS 文件创建视频记录成功: videoId={}", video.getId());
+                } else {
+                    log.warn("[异步] 用户ID为空，跳过创建视频记录");
+                }
+
+                // 清理临时文件
+                storageService.delete(uploadId);
+                log.info("[异步] 复用 OSS 文件完成，临时文件已清理: id={}", uploadId);
+                return;
+            }
+
+            // 上传到 OSS（文件不存在，需要上传）
             try (InputStream is = storageService.getBytes(uploadId)) {
                 log.info("[异步] 开始上传到 OSS: ossKey={}", ossKey);
                 ossClient.putObject(ossConfig.getBucketName(), ossKey, is);
                 log.info("[异步] OSS 上传完成: ossKey={}", ossKey);
+            }
+
+            // 更新用户存储使用量
+            if (userId != null) {
+                storageQuotaService.addUsedStorage(userId, info.getOffset());
+                log.info("[异步] 已更新用户存储使用量: userId={}, bytes={}", userId, info.getOffset());
             }
 
             // 创建视频记录

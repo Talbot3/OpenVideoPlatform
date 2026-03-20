@@ -175,7 +175,7 @@ public class TusStorageService {
      * 解码 Tus 元数据
      * 格式: key1 base64value1,key2 base64value2
      */
-    private Map<String, String> decodeMetadata(String encodedMetadata) {
+    public Map<String, String> decodeMetadata(String encodedMetadata) {
         Map<String, String> metadata = new HashMap<>();
         if (encodedMetadata == null || encodedMetadata.isEmpty()) {
             return metadata;
