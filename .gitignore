@@ -51,3 +51,25 @@ nbdist/
 !*/build/*.java
 !*/build/*.html
 !*/build/*.xml
+
+######################################################################
+# Node.js
+**/node_modules/
+package-lock.json
+
+######################################################################
+# Claude Code
+.claude/
+CLAUDE.md
+
+######################################################################
+# Test scripts
+test_*.sh
+run_e2e_test.sh
+verify_upload_fix.sh
+
+######################################################################
+# Test files
+**/TestApplication.java
+REPAIR_SUMMARY.md
+TEST_REPORT.md
