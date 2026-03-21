@@ -15,6 +15,10 @@ import java.util.Map;
 /**
  * Tus 上传协议控制器
  * 实现 tus v1.0.0 协议核心功能
+ *
+ * 并发安全说明：
+ * - PATCH 请求通过 TusStorageService 的双重锁机制保证线程安全
+ * - 使用 markComplete() 防止重复触发异步处理
  */
 @RestController
 @RequestMapping("/tus")
@@ -139,6 +143,10 @@ public class TusController {
             if (info.getLength() != null) {
                 response.setHeader("Upload-Length", String.valueOf(info.getLength()));
             }
+            // 返回元数据（协议要求）
+            if (info.getMetadata() != null && !info.getMetadata().isEmpty()) {
+                response.setHeader("Upload-Metadata", storageService.encodeMetadata(info.getMetadata()));
+            }
             response.setHeader("Cache-Control", "no-store");
             response.setStatus(HttpServletResponse.SC_NO_CONTENT);
 
@@ -152,6 +160,11 @@ public class TusController {
 
     /**
      * PATCH 请求 - 上传数据
+     *
+     * 并发处理：
+     * - TusStorageService 内部使用双重锁保证线程安全
+     * - 偏移量不匹配返回 409 Conflict
+     * - 使用 markComplete() 保证异步处理只执行一次
      */
     @RequestMapping(value = "/{id}", method = RequestMethod.PATCH)
     public void patch(@PathVariable String id, HttpServletRequest request, HttpServletResponse response) {
@@ -180,7 +193,7 @@ public class TusController {
             }
             long offset = Long.parseLong(uploadOffset);
 
-            // 追加数据
+            // 追加数据（并发安全）
             TusUploadInfo info = storageService.append(id, request.getInputStream(), offset);
 
             response.setHeader("Tus-Resumable", TUS_VERSION);
@@ -189,22 +202,40 @@ public class TusController {
 
             log.debug("上传数据成功: id={}, offset={}", id, info.getOffset());
 
-            // 检查是否上传完成
+            // 检查是否上传完成（使用 markComplete 保证只触发一次）
             if (info.isComplete()) {
                 log.info("上传完成: id={}, size={}", id, info.getOffset());
 
-                // 在响应之前获取用户ID（异步线程无法访问 SecurityContext）
-                Long userId = null;
-                try {
-                    userId = SecurityUtils.getUserId();
-                } catch (Exception e) {
-                    log.warn("无法获取当前用户ID: {}", e.getMessage());
-                }
+                // 原子标记：确保只处理一次
+                if (storageService.markComplete(id)) {
+                    // 在响应之前获取用户ID（异步线程无法访问 SecurityContext）
+                    Long userId = null;
+                    try {
+                        userId = SecurityUtils.getUserId();
+                    } catch (Exception e) {
+                        log.warn("无法获取当前用户ID: {}", e.getMessage());
+                    }
 
-                // 异步处理后续任务（OSS上传、创建视频记录等）
-                uploadProcessor.processCompletedUploadAsync(info, userId);
+                    // 异步处理后续任务（OSS上传、创建视频记录等）
+                    uploadProcessor.processCompletedUploadAsync(info, userId);
+                } else {
+                    log.info("上传已处理，跳过重复触发: id={}", id);
+                }
             }
 
+        } catch (TusOffsetMismatchException e) {
+            // 偏移量不匹配 - 返回 409 Conflict
+            log.warn("偏移量不匹配: id={}, expected={}, provided={}", id, e.getExpectedOffset(), e.getProvidedOffset());
+            response.setStatus(HttpServletResponse.SC_CONFLICT);
+            response.setHeader("Content-Type", "application/json; charset=utf-8");
+            response.setHeader("Upload-Offset", String.valueOf(e.getExpectedOffset()));
+            try {
+                response.getWriter().write(String.format(
+                    "{\"error\":\"ERR_MISMATCHED_OFFSET\",\"message\":\"Offset mismatch: expected %d, got %d\"}",
+                    e.getExpectedOffset(), e.getProvidedOffset()));
+            } catch (Exception ex) {
+                log.error("写入错误响应失败", ex);
+            }
         } catch (Exception e) {
             log.error("上传数据失败: id={}", id, e);
             response.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);

@@ -1,16 +1,13 @@
 package com.ruoyi.video.tus;
 
 import java.io.*;
-import java.nio.channels.FileChannel;
-import java.nio.file.*;
 import java.util.*;
-import java.util.Base64;
 
 /**
  * Tus 上传信息
  */
 public class TusUploadInfo implements Serializable {
-    private static final long serialVersionUID = 1L;
+    private static final long serialVersionUID = 2L;
 
     private String id;
     private long offset;
@@ -18,11 +15,13 @@ public class TusUploadInfo implements Serializable {
     private Map<String, String> metadata;
     private long creationTime;
     private Long expirationTime;
+    private boolean processingComplete;  // 标记异步处理是否已完成
 
     public TusUploadInfo() {
         this.offset = 0;
         this.metadata = new HashMap<>();
         this.creationTime = System.currentTimeMillis();
+        this.processingComplete = false;
     }
 
     public String getId() { return id; }
@@ -42,6 +41,9 @@ public class TusUploadInfo implements Serializable {
 
     public Long getExpirationTime() { return expirationTime; }
     public void setExpirationTime(Long expirationTime) { this.expirationTime = expirationTime; }
+
+    public boolean isProcessingComplete() { return processingComplete; }
+    public void setProcessingComplete(boolean processingComplete) { this.processingComplete = processingComplete; }
 
     public boolean isComplete() {
         return length != null && offset >= length;
