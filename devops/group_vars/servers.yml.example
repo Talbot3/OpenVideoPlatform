@@ -1,0 +1,27 @@
+---
+# Application settings
+app_name: ruoyi
+app_port: 8080
+server_domain: your-server-ip
+
+# MySQL settings
+mysql_database: openvideo2
+mysql_user: openvideo2
+mysql_password: your-mysql-password
+mysql_import_schema: true
+
+# Java settings
+app_java_opts: "-Xms512m -Xmx1024m -XX:+UseG1GC"
+app_jar_name: ruoyi-admin.jar
+
+# OSS Configuration
+oss_endpoint: oss-cn-hangzhou.aliyuncs.com
+oss_bucket: your-bucket-name
+oss_access_key: your-access-key-id
+oss_secret_key: your-access-key-secret
+
+# Jeepay Configuration (optional)
+jeepay_api_url: ""
+jeepay_app_id: ""
+jeepay_app_secret: ""
+jeepay_notify_url: ""

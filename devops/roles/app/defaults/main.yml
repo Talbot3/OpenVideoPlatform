@@ -1,0 +1,4 @@
+---
+# App Role default variables
+app_jar_name: ruoyi-admin.jar
+app_java_opts: "-Xms512m -Xmx1024m -XX:+UseG1GC"

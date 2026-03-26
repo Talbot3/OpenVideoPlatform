@@ -1,0 +1,70 @@
+---
+# MySQL Role - Install and configure MySQL 8 (using built-in modules only)
+- name: Install MySQL server and Python MySQL driver
+  apt:
+    name:
+      - mysql-server
+      - python3-pymysql
+    state: present
+
+- name: Start and enable MySQL service
+  systemd:
+    name: mysql
+    state: started
+    enabled: yes
+
+- name: Check if database exists
+  shell: mysql -u root -e "SHOW DATABASES LIKE '{{ mysql_database }}';" | grep -q "{{ mysql_database }}"
+  register: db_exists
+  changed_when: false
+  failed_when: false
+
+- name: Create application database
+  shell: mysql -u root -e "CREATE DATABASE \`{{ mysql_database }}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
+  when: db_exists.rc != 0
+
+- name: Check if user exists
+  shell: mysql -u root -e "SELECT User FROM mysql.user WHERE User='{{ mysql_user }}' AND Host='localhost';" | grep -q "{{ mysql_user }}"
+  register: user_exists
+  changed_when: false
+  failed_when: false
+
+- name: Create application database user
+  shell: mysql -u root -e "CREATE USER '{{ mysql_user }}'@'localhost' IDENTIFIED BY '{{ mysql_password }}'; GRANT ALL PRIVILEGES ON \`{{ mysql_database }}\`.* TO '{{ mysql_user }}'@'localhost'; FLUSH PRIVILEGES;"
+  when: user_exists.rc != 0
+
+- name: Check if base schema imported
+  shell: mysql -u root -D "{{ mysql_database }}" -e "SHOW TABLES LIKE 'sys_config';" | grep -q "sys_config"
+  register: schema_imported
+  changed_when: false
+  failed_when: false
+
+- name: Import base database schema
+  shell: grep -v "^use " /opt/{{ app_name }}/sql/ry_20250522.sql | mysql -u root -D "{{ mysql_database }}"
+  when:
+    - mysql_import_schema | bool
+    - schema_imported.rc != 0
+
+- name: Import video module schema
+  shell: grep -v "^use " /opt/{{ app_name }}/sql/video_module.sql | mysql -u root -D "{{ mysql_database }}"
+  when:
+    - mysql_import_schema | bool
+    - schema_imported.rc != 0
+
+- name: Import license module schema
+  shell: test -f /opt/{{ app_name }}/sql/license_module.sql && (grep -v "^use " /opt/{{ app_name }}/sql/license_module.sql | mysql -u root -D "{{ mysql_database }}") || true
+  when:
+    - mysql_import_schema | bool
+    - schema_imported.rc != 0
+
+- name: Import payment module schema
+  shell: test -f /opt/{{ app_name }}/sql/payment_module.sql && (grep -v "^use " /opt/{{ app_name }}/sql/payment_module.sql | mysql -u root -D "{{ mysql_database }}") || true
+  when:
+    - mysql_import_schema | bool
+    - schema_imported.rc != 0
+
+- name: Import appstore module schema
+  shell: test -f /opt/{{ app_name }}/sql/appstore_module.sql && (grep -v "^use " /opt/{{ app_name }}/sql/appstore_module.sql | mysql -u root -D "{{ mysql_database }}") || true
+  when:
+    - mysql_import_schema | bool
+    - schema_imported.rc != 0

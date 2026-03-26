@@ -1,0 +1,17 @@
+[Unit]
+Description=RuoYi-Vue Application
+After=network.target mysql.service redis.service
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/opt/{{ app_name }}
+ExecStart=/usr/bin/java {{ app_java_opts }} -jar /opt/{{ app_name }}/{{ app_jar_name }}
+ExecStop=/bin/kill -15 $MAINPID
+Restart=on-failure
+RestartSec=10
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

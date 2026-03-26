@@ -73,3 +73,14 @@ verify_upload_fix.sh
 **/TestApplication.java
 REPAIR_SUMMARY.md
 TEST_REPORT.md
+
+######################################################################
+# DevOps - Sensitive files
+devops/*.pem
+devops/group_vars/servers.yml
+devops/resources.txt
+devops/inventory
+
+# Keep devops structure but ignore secrets
+!devops/group_vars/*.example
+!devops/inventory.example

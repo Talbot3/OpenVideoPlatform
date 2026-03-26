@@ -1,0 +1,59 @@
+---
+# App Role - Deploy RuoYi application (using built-in modules only)
+- name: Create application directories
+  file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: '0755'
+  loop:
+    - /opt/{{ app_name }}
+    - /opt/{{ app_name }}/sql
+    - /opt/{{ app_name }}/config
+    - /var/log/{{ app_name }}
+    - /var/www/{{ app_name }}
+
+- name: Copy SQL files to server
+  copy:
+    src: "{{ item }}"
+    dest: /opt/{{ app_name }}/sql/
+    mode: '0644'
+  with_fileglob:
+    - "{{ playbook_dir }}/../sql/*.sql"
+
+- name: Copy backend JAR file
+  copy:
+    src: "{{ playbook_dir }}/../ruoyi-admin/target/ruoyi-admin.jar"
+    dest: /opt/{{ app_name }}/ruoyi-admin.jar
+    mode: '0644'
+  notify: Restart Application
+
+- name: Copy application configuration
+  template:
+    src: application.yml.j2
+    dest: /opt/{{ app_name }}/config/application.yml
+    mode: '0644'
+  notify: Restart Application
+
+- name: Copy systemd service file
+  template:
+    src: ruoyi.service.j2
+    dest: /etc/systemd/system/{{ app_name }}.service
+    mode: '0644'
+  notify:
+    - Reload Systemd
+    - Restart Application
+
+- name: Copy frontend files
+  copy:
+    src: "{{ playbook_dir }}/../ruoyi-ui/dist/"
+    dest: /var/www/{{ app_name }}/
+    mode: '0644'
+  notify: Reload Nginx
+
+- name: Enable application service
+  systemd:
+    name: "{{ app_name }}"
+    enabled: yes
+    daemon_reload: yes

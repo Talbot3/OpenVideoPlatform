@@ -1,0 +1,6 @@
+---
+# MySQL Role default variables
+mysql_database: ry-vue
+mysql_user: ry-vue
+mysql_password: ry-vue123456
+mysql_import_schema: true
