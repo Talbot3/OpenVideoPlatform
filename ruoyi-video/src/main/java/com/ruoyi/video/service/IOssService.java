@@ -114,6 +114,16 @@ public interface IOssService {
     byte[] getObject(String ossKey);
 
     /**
+     * 获取对象范围内容（支持 Range 请求）
+     *
+     * @param ossKey 对象存储键
+     * @param start  起始字节位置
+     * @param end    结束字节位置
+     * @return 对象内容字节数组
+     */
+    byte[] getObjectRange(String ossKey, long start, long end);
+
+    /**
      * 分片ETag信息
      */
     class PartETag {

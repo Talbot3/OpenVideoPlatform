@@ -34,11 +34,21 @@ public class OssServiceImpl implements IOssService {
     @Autowired
     private OssConfig ossConfig;
 
-    @Autowired
+    @Autowired(required = false)
     private OSS ossClient;
+
+    /**
+     * 检查 OSS 客户端是否可用
+     */
+    private void checkOssClient() {
+        if (ossClient == null) {
+            throw new RuntimeException("OSS 服务未配置，请在 application.yml 中配置 aliyun.oss 相关参数");
+        }
+    }
 
     @Override
     public String initMultipartUpload(String ossKey) {
+        checkOssClient();
         try {
             log.info("Initiating multipart upload for key: {}", ossKey);
             InitiateMultipartUploadRequest request = new InitiateMultipartUploadRequest(
@@ -59,6 +69,7 @@ public class OssServiceImpl implements IOssService {
      */
     @Override
     public String uploadPart(String ossKey, String uploadId, int partNumber, byte[] data) {
+        checkOssClient();
         try {
             log.info("Uploading part via server proxy, key: {}, partNumber: {}, size: {}",
                     ossKey, partNumber, data.length);
@@ -86,6 +97,7 @@ public class OssServiceImpl implements IOssService {
 
     @Override
     public boolean completeMultipartUpload(String ossKey, String uploadId, List<PartETag> parts) {
+        checkOssClient();
         try {
             log.info("Completing multipart upload, key: {}, uploadId: {}, parts: {}", ossKey, uploadId, parts.size());
 
@@ -112,6 +124,10 @@ public class OssServiceImpl implements IOssService {
 
     @Override
     public void abortMultipartUpload(String ossKey, String uploadId) {
+        if (ossClient == null) {
+            log.warn("OSS 服务未配置，跳过取消分片上传");
+            return;
+        }
         try {
             log.info("Aborting multipart upload, key: {}, uploadId: {}", ossKey, uploadId);
             AbortMultipartUploadRequest request = new AbortMultipartUploadRequest(
@@ -128,6 +144,7 @@ public class OssServiceImpl implements IOssService {
 
     @Override
     public List<PartETag> listUploadedParts(String ossKey, String uploadId) {
+        checkOssClient();
         try {
             log.info("Listing uploaded parts, key: {}, uploadId: {}", ossKey, uploadId);
             List<PartETag> parts = new ArrayList<>();
@@ -148,6 +165,7 @@ public class OssServiceImpl implements IOssService {
 
     @Override
     public URL getPresignedUrl(String ossKey) {
+        checkOssClient();
         try {
             Date expiration = new Date(System.currentTimeMillis() + ossConfig.getPresignedUrlExpiration() * 60 * 1000L);
             URL url = ossClient.generatePresignedUrl(ossConfig.getBucketName(), ossKey, expiration);
@@ -161,6 +179,10 @@ public class OssServiceImpl implements IOssService {
 
     @Override
     public void deleteObject(String ossKey) {
+        if (ossClient == null) {
+            log.warn("OSS 服务未配置，跳过删除对象");
+            return;
+        }
         try {
             ossClient.deleteObject(ossConfig.getBucketName(), ossKey);
             log.info("Object deleted: {}", ossKey);
@@ -171,6 +193,9 @@ public class OssServiceImpl implements IOssService {
 
     @Override
     public boolean objectExists(String ossKey) {
+        if (ossClient == null) {
+            return false;
+        }
         try {
             return ossClient.doesObjectExist(ossConfig.getBucketName(), ossKey);
         } catch (Exception e) {
@@ -181,6 +206,7 @@ public class OssServiceImpl implements IOssService {
 
     @Override
     public void putObject(String ossKey, byte[] data, String contentType) {
+        checkOssClient();
         try {
             log.info("Uploading object to OSS, key: {}, size: {} bytes", ossKey, data.length);
             ObjectMetadata metadata = new ObjectMetadata();
@@ -196,6 +222,9 @@ public class OssServiceImpl implements IOssService {
 
     @Override
     public List<String> listObjects(String prefix) {
+        if (ossClient == null) {
+            return new ArrayList<>();
+        }
         try {
             List<String> keys = new ArrayList<>();
             ObjectListing objectListing = ossClient.listObjects(ossConfig.getBucketName(), prefix);
@@ -211,6 +240,7 @@ public class OssServiceImpl implements IOssService {
 
     @Override
     public byte[] getObject(String ossKey) {
+        checkOssClient();
         try {
             log.debug("Getting object from OSS: {}", ossKey);
             OSSObject ossObject = ossClient.getObject(ossConfig.getBucketName(), ossKey);
@@ -232,7 +262,33 @@ public class OssServiceImpl implements IOssService {
     }
 
     @Override
+    public byte[] getObjectRange(String ossKey, long start, long end) {
+        checkOssClient();
+        try {
+            log.debug("Getting object range from OSS: {}, bytes={}-{}", ossKey, start, end);
+            GetObjectRequest request = new GetObjectRequest(ossConfig.getBucketName(), ossKey);
+            request.setRange(start, end);
+            OSSObject ossObject = ossClient.getObject(request);
+            ByteArrayOutputStream baos = new ByteArrayOutputStream();
+            byte[] buffer = new byte[8192];
+            int bytesRead;
+            try (InputStream inputStream = ossObject.getObjectContent()) {
+                while ((bytesRead = inputStream.read(buffer)) != -1) {
+                    baos.write(buffer, 0, bytesRead);
+                }
+            }
+            return baos.toByteArray();
+        } catch (Exception e) {
+            log.error("获取对象范围失败: {}, range={}-{}", ossKey, start, end, e);
+            throw new RuntimeException("获取对象范围失败: " + e.getMessage());
+        }
+    }
+
+    @Override
     public Map<String, Object> getObjectMetadata(String ossKey) {
+        if (ossClient == null) {
+            return null;
+        }
         try {
             ObjectMetadata metadata = ossClient.getObjectMetadata(ossConfig.getBucketName(), ossKey);
             Map<String, Object> result = new HashMap<>();

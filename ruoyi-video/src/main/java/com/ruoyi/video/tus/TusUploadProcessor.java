@@ -13,6 +13,7 @@ import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 
 import java.io.InputStream;
+import java.nio.file.Path;
 import java.security.MessageDigest;
 
 /**
@@ -136,11 +137,10 @@ public class TusUploadProcessor {
             }
 
             // 上传到 OSS（文件不存在，需要上传）
-            try (InputStream is = storageService.getBytes(uploadId)) {
-                log.info("[异步] 开始上传到 OSS: ossKey={}", ossKey);
-                ossClient.putObject(ossConfig.getBucketName(), ossKey, is);
-                log.info("[异步] OSS 上传完成: ossKey={}", ossKey);
-            }
+            Path dataFile = storageService.getDataFile(uploadId);
+            log.info("[异步] 开始上传到 OSS: ossKey={}", ossKey);
+            ossClient.putObject(ossConfig.getBucketName(), ossKey, dataFile.toFile());
+            log.info("[异步] OSS 上传完成: ossKey={}", ossKey);
 
             // 更新用户存储使用量
             if (userId != null) {

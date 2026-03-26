@@ -110,14 +110,17 @@ public class VideoController extends BaseController {
      */
     @PreAuthorize("@ss.hasPermi('video:video:query')")
     @GetMapping("/{id}")
-    public AjaxResult detail(@PathVariable Long id) {
+    public AjaxResult detail(@PathVariable Long id, HttpServletRequest request) {
         Video video = videoService.selectVideoById(id);
         if (video == null) {
             return error("视频不存在");
         }
 
         if (video.getStatus() == 1) {
-            String playUrl = videoService.getPlayUrl(id);
+            // 使用后端代理URL，避免前端直接访问OSS
+            // 通过 /prod-api/ 前缀访问，Nginx 会代理到后端
+            String proxyUrl = "/prod-api/video/video/" + id + "/stream";
+
             // 返回缩略图 base64（128x128）
             String thumbnailBase64 = null;
             // 尝试使用 thumbnailKey 或构造 key
@@ -135,7 +138,7 @@ public class VideoController extends BaseController {
             }
             Map<String, Object> data = new HashMap<>();
             data.put("video", video);
-            data.put("playUrl", playUrl);
+            data.put("playUrl", proxyUrl);
             data.put("thumbnailUrl", thumbnailBase64);
             return success(data);
         }
@@ -481,10 +484,11 @@ public class VideoController extends BaseController {
 
     /**
      * 获取播放地址
+     * 返回后端代理URL，前端通过后端代理访问OSS视频流
      */
     @PreAuthorize("@ss.hasPermi('video:video:play')")
     @GetMapping("/{id}/play")
-    public AjaxResult getPlayUrl(@PathVariable Long id) {
+    public AjaxResult getPlayUrl(@PathVariable Long id, HttpServletRequest request) {
         Video video = videoService.selectVideoById(id);
         if (video == null) {
             return error("视频不存在");
@@ -494,8 +498,10 @@ public class VideoController extends BaseController {
         }
 
         try {
-            String playUrl = videoService.getPlayUrl(id);
-            return success(playUrl);
+            // 使用后端代理URL，避免前端直接访问OSS
+            // 通过 /prod-api/ 前缀访问，Nginx 会代理到后端
+            String proxyUrl = "/prod-api/video/video/" + id + "/stream";
+            return success(proxyUrl);
         } catch (Exception e) {
             return error(e.getMessage());
         }
@@ -630,6 +636,81 @@ public class VideoController extends BaseController {
         } catch (Exception e) {
             log.error("获取缩略图失败: videoId={}", id, e);
             return ResponseEntity.notFound().build();
+        }
+    }
+
+    /**
+     * 视频流代理接口（支持 Range 请求）
+     * 前端通过此接口获取视频流，而不是直接访问 OSS
+     */
+    @GetMapping("/{id}/stream")
+    public ResponseEntity<byte[]> streamVideo(
+            @PathVariable Long id,
+            @RequestHeader(value = "Range", required = false) String rangeHeader) {
+        try {
+            Video video = videoService.selectVideoById(id);
+            if (video == null || video.getStatus() != 1) {
+                return ResponseEntity.notFound().build();
+            }
+
+            String ossKey = video.getOssKey();
+            if (ossKey == null) {
+                return ResponseEntity.notFound().build();
+            }
+
+            // 获取视频文件大小
+            Map<String, Object> metadata = ossService.getObjectMetadata(ossKey);
+            if (metadata == null) {
+                return ResponseEntity.notFound().build();
+            }
+
+            long fileSize = (Long) metadata.get("contentLength");
+            String contentType = (String) metadata.get("contentType");
+            if (contentType == null) {
+                contentType = "video/mp4";
+            }
+
+            HttpHeaders headers = new HttpHeaders();
+            headers.setContentType(MediaType.parseMediaType(contentType));
+            headers.set("Accept-Ranges", "bytes");
+
+            // 无 Range 请求，返回整个文件
+            if (rangeHeader == null || rangeHeader.isEmpty()) {
+                byte[] data = ossService.getObject(ossKey);
+                headers.setContentLength(fileSize);
+                return ResponseEntity.ok()
+                        .headers(headers)
+                        .body(data);
+            }
+
+            // 解析 Range 头: bytes=start-end
+            String[] range = rangeHeader.replace("bytes=", "").split("-");
+            long start = Long.parseLong(range[0]);
+            long end = range.length > 1 && !range[1].isEmpty()
+                    ? Long.parseLong(range[1])
+                    : fileSize - 1;
+
+            // 限制范围
+            if (start >= fileSize || end >= fileSize || start > end) {
+                headers.set("Content-Range", "bytes */" + fileSize);
+                return ResponseEntity.status(416)
+                        .headers(headers)
+                        .build();
+            }
+
+            // 获取范围内容
+            byte[] data = ossService.getObjectRange(ossKey, start, end);
+
+            headers.setContentLength(data.length);
+            headers.set("Content-Range", String.format("bytes %d-%d/%d", start, end, fileSize));
+
+            return ResponseEntity.status(206)
+                    .headers(headers)
+                    .body(data);
+
+        } catch (Exception e) {
+            log.error("视频流代理失败: videoId={}", id, e);
+            return ResponseEntity.internalServerError().build();
         }
     }
 }

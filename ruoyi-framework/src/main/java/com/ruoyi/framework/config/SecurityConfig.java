@@ -106,6 +106,8 @@ public class SecurityConfig
                     .requestMatchers("/swagger-ui.html", "/v3/api-docs/**", "/swagger-ui/**", "/druid/**").permitAll()
                     // Tus 上传端点需要认证
                     .requestMatchers("/tus", "/tus/**").authenticated()
+                    // 视频流代理接口允许匿名访问（前端播放视频用）
+                    .requestMatchers(HttpMethod.GET, "/video/video/*/stream").permitAll()
                     // 除上面外的所有请求全部需要鉴权认证
                     .anyRequest().authenticated();
             })
