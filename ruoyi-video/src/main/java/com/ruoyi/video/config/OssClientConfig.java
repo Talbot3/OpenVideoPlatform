@@ -7,23 +7,26 @@ import jakarta.annotation.PreDestroy;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 /**
  * OSS 客户端配置
+ * 当配置了 aliyun.oss.access-key-id 时才会创建 OSS 客户端
  */
 @Configuration
 public class OssClientConfig {
 
     private static final Logger log = LoggerFactory.getLogger(OssClientConfig.class);
 
-    @Autowired
+    @Autowired(required = false)
     private OssConfig ossConfig;
 
     private OSS ossClient;
 
     @Bean
+    @ConditionalOnProperty(prefix = "aliyun.oss", name = "access-key-id")
     public OSS ossClient() {
         log.info("Initializing OSS client, endpoint: {}, bucket: {}",
             ossConfig.getEndpoint(), ossConfig.getBucketName());
