@@ -1,0 +1,32 @@
+server:
+  port: {{ app_port }}
+
+spring:
+  datasource:
+    druid:
+      master:
+        url: jdbc:mysql://localhost:3306/{{ mysql_database }}?useUnicode=true&characterEncoding=utf8&zeroDateTimeBehavior=convertToNull&useSSL=true&serverTimezone=GMT%2B8
+        username: {{ mysql_user }}
+        password: {{ mysql_password }}
+  redis:
+    host: localhost
+    port: 6379
+    password:
+
+# OSS Configuration
+oss:
+  endpoint: {{ oss_endpoint | default('oss-cn-hangzhou.aliyuncs.com') }}
+  bucketName: {{ oss_bucket | default('') }}
+  accessKeyId: {{ oss_access_key | default('') }}
+  accessKeySecret: {{ oss_secret_key | default('') }}
+
+# Jeepay Configuration
+jeepay:
+  apiUrl: {{ jeepay_api_url | default('') }}
+  appId: {{ jeepay_app_id | default('') }}
+  appSecret: {{ jeepay_app_secret | default('') }}
+  notifyUrl: {{ jeepay_notify_url | default('') }}
+
+logging:
+  file:
+    path: /var/log/{{ app_name }}

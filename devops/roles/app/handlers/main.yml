@@ -1,0 +1,15 @@
+---
+# App Role handlers
+- name: Reload Systemd
+  systemd:
+    daemon_reload: yes
+
+- name: Restart Application
+  systemd:
+    name: "{{ app_name }}"
+    state: restarted
+
+- name: Reload Nginx
+  systemd:
+    name: nginx
+    state: reloaded

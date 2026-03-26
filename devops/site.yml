@@ -1,0 +1,35 @@
+---
+- name: Deploy RuoYi-Vue Application
+  hosts: servers
+  become: true
+  vars:
+    app_name: ruoyi
+    app_port: 8080
+    server_domain: 42.121.223.229
+
+  pre_tasks:
+    - name: Create application directories
+      file:
+        path: "{{ item }}"
+        state: directory
+        owner: root
+        group: root
+        mode: '0755'
+      loop:
+        - /opt/{{ app_name }}
+        - /opt/{{ app_name }}/sql
+
+    - name: Copy SQL files to server
+      copy:
+        src: "{{ item }}"
+        dest: /opt/{{ app_name }}/sql/
+        mode: '0644'
+      with_fileglob:
+        - "{{ playbook_dir }}/../sql/*.sql"
+
+  roles:
+    - java
+    - mysql
+    - redis
+    - nginx
+    - app

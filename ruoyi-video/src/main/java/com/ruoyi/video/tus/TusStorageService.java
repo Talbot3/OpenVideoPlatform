@@ -201,6 +201,17 @@ public class TusStorageService {
     }
 
     /**
+     * 获取上传数据文件路径
+     */
+    public Path getDataFile(String id) throws IOException {
+        TusUploadInfo info = getInfo(id);
+        if (info == null) {
+            throw new FileNotFoundException("上传不存在: " + id);
+        }
+        return uploadsPath.resolve(id).resolve(DATA_FILE);
+    }
+
+    /**
      * 删除上传
      */
     public void delete(String id) throws IOException {
